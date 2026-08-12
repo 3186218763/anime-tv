@@ -11,8 +11,20 @@ import com.jing.sakura.R
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun SakuraTheme(content: @Composable () -> Unit) {
+    val pink400 = colorResource(id = R.color.pink400)
+    val bgDark = colorResource(id = R.color.bg_dark)
+    val bgDarkVariant = colorResource(id = R.color.bg_dark_variant)
+    val surfaceElevated = colorResource(id = R.color.surface_elevated)
     val tvDarkColors = darkColorScheme(
-        border = colorResource(id = R.color.pink400)
+        border = pink400,
+        primary = pink400,
+        onPrimary = colorResource(id = R.color.gray50),
+        background = bgDark,
+        onBackground = colorResource(id = R.color.gray100),
+        surface = bgDarkVariant,
+        onSurface = colorResource(id = R.color.gray100),
+        surfaceVariant = surfaceElevated,
+        onSurfaceVariant = colorResource(id = R.color.gray200)
     )
 
     val material3ThemeColors = androidx.compose.material3.darkColorScheme(

@@ -1,4 +1,10 @@
 <resources>
+    <!-- App-level brand / surface colors (aligned to home_final.png) -->
+    <color name="bg_dark">#141419</color>
+    <color name="bg_dark_variant">#1e1e26</color>
+    <color name="surface_elevated">#2a2a33</color>
+    <color name="pink_glow">#f472b6</color>
+    <color name="pink_glow_dim">#80f472b6</color>
     <color name="slate50">#f8fafc</color>
     <color name="slate100">#f1f5f9</color>
     <color name="slate200">#e2e8f0</color>

@@ -49,6 +49,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -242,6 +243,7 @@ fun DetailScreen(viewModel: DetailPageViewModel) {
                         .focusRequester(focusRequesters.playListRows[playlistIndex]),
                     initiallyFocusedIndex = initiallyFocusedIndex,
                     listState = listState,
+                    currentEpisodeId = videoHistory?.episodeId,
                     onEpisodeFocused = { epIndex, ep ->
                         focusedEpisodeIndex.value[playlistIndex] = epIndex
                         currentFocusedEpisodeId.value = ep.episodeId
@@ -397,6 +399,7 @@ fun PlayListRow(
     restoreFocusEpIndex: Int,
     upAndDownFocusProperties: UpAndDownFocusProperties = UpAndDownFocusProperties.DEFAULT,
     initiallyFocusedIndex: Int = 0,
+    currentEpisodeId: String? = null,
     onEpisodeFocused: (Int, AnimePlayListEpisode) -> Unit,
     onEpisodeClick: (Int, AnimePlayListEpisode) -> Unit,
 ) {
@@ -432,7 +435,8 @@ fun PlayListRow(
                                         onEpisodeFocused(epIndex, ep)
                                     }
                                 },
-                            tagName = ep.episode
+                            tagName = ep.episode,
+                            selected = currentEpisodeId != null && currentEpisodeId == ep.episodeId
                         ) {
                             onEpisodeClick(epIndex, ep)
                         }
@@ -631,10 +635,17 @@ fun VideoInfoRow(
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-fun VideoEpisode(tagName: String, modifier: Modifier = Modifier, onClick: () -> Unit = {}) {
+fun VideoEpisode(
+    tagName: String,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    onClick: () -> Unit = {}
+) {
     var focused by remember {
         mutableStateOf(false)
     }
+    val accent = MaterialTheme.colorScheme.border
+    val selectedColor = colorResource(id = R.color.cyan300)
     Surface(
         modifier = modifier
             .onFocusChanged {
@@ -644,7 +655,7 @@ fun VideoEpisode(tagName: String, modifier: Modifier = Modifier, onClick: () -> 
                 if (focused) {
                     border(
                         2.dp,
-                        MaterialTheme.colorScheme.border,
+                        accent,
                         MaterialTheme.shapes.small
                     )
                 } else {
@@ -652,9 +663,12 @@ fun VideoEpisode(tagName: String, modifier: Modifier = Modifier, onClick: () -> 
                 }
             },
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color.White.copy(alpha = 0.2f),
-            focusedContainerColor = Color.White.copy(alpha = 0.2f),
-            pressedContainerColor = Color.White.copy(alpha = 0.2f)
+            containerColor = if (selected) selectedColor.copy(alpha = 0.3f)
+            else Color.White.copy(alpha = 0.2f),
+            focusedContainerColor = if (selected) selectedColor.copy(alpha = 0.4f)
+            else Color.White.copy(alpha = 0.2f),
+            pressedContainerColor = if (selected) selectedColor.copy(alpha = 0.3f)
+            else Color.White.copy(alpha = 0.2f)
         ),
         shape = ClickableSurfaceDefaults.shape(shape = MaterialTheme.shapes.small),
         border = ClickableSurfaceDefaults.border(),
@@ -665,7 +679,10 @@ fun VideoEpisode(tagName: String, modifier: Modifier = Modifier, onClick: () -> 
             modifier = Modifier
                 .padding(6.dp, 3.dp),
             text = tagName,
-            color = Color.White,
+            color = if (selected) selectedColor else Color.White,
+            fontWeight = if (selected || focused)
+                androidx.compose.ui.text.font.FontWeight.Bold
+            else androidx.compose.ui.text.font.FontWeight.Normal
         )
     }
 }

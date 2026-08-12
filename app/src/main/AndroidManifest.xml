@@ -50,7 +50,9 @@
 
         <activity
             android:name=".player.PlaybackActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
+            android:screenOrientation="landscape" />
 
         <activity
             android:name=".history.HistoryActivity"

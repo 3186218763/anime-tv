@@ -40,11 +40,13 @@ fun VideoCard(
     var focused by remember {
         mutableStateOf(false)
     }
+    val borderColor = MaterialTheme.colorScheme.border
     CompactCard(
         modifier = modifier
             .onFocusChanged {
                 focused = it.isFocused || it.hasFocus
             }
+            .focusGlow(focused = focused, color = borderColor, corner = 12.dp)
             .customClick(onClick = onClick, onLongClick = onLongClick, onKeyEvent = onKeyEvent),
         onClick = {},
         image = {

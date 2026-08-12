@@ -109,6 +109,19 @@ fun SearchResultScreen(viewModel: SearchResultViewModel) {
                 firstItemFocusRequester.safelyRequestFocus()
             }
         }
+        // 从详情页返回时恢复焦点：监听生命周期 ON_START，重新请求第一项焦点
+        val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+        androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+            val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                if (event == androidx.lifecycle.Lifecycle.Event.ON_START &&
+                    refreshState is LoadState.NotLoading && itemCount > 0
+                ) {
+                    firstItemFocusRequester.safelyRequestFocus()
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        }
 
         if (refreshState == LoadState.Loading) {
             Loading()

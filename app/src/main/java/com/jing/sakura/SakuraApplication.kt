@@ -102,8 +102,18 @@ class SakuraApplication : Application(), ImageLoaderFactory {
     }
 
     private fun viewModelModule() = module {
+        single {
+            com.jing.sakura.player.PlayerPreferences().apply {
+                attach(
+                    androidContext().getSharedPreferences(
+                        com.jing.sakura.player.PlayerPreferences.PREFS_NAME,
+                        Context.MODE_PRIVATE
+                    )
+                )
+            }
+        }
         viewModel { holder -> DetailPageViewModel(holder.get(), get(), get(), holder.get()) }
-        viewModel { holder -> VideoPlayerViewModel(holder.get(), get(), get()) }
+        viewModel { holder -> VideoPlayerViewModel(holder.get(), get(), get(), get()) }
         viewModelOf(::HomeViewModel)
         viewModel { holder -> SearchViewModel(get(), holder.get()) }
         viewModel { holder -> TimelineViewModel(get(), holder.get()) }

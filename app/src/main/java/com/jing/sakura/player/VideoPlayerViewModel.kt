@@ -14,6 +14,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.util.regex.Pattern
@@ -22,7 +23,8 @@ import java.util.regex.Pattern
 class VideoPlayerViewModel(
     val anime: NavigateToPlayerArg,
     private val repository: WebPageRepository,
-    private val videoHistoryDao: VideoHistoryDao
+    private val videoHistoryDao: VideoHistoryDao,
+    private val playerPrefs: PlayerPreferences = PlayerPreferences()
 ) : ViewModel() {
 
     private val TAG = VideoPlayerViewModel::class.java.simpleName
@@ -52,6 +54,14 @@ class VideoPlayerViewModel(
     private val _videoUrl = MutableStateFlow<Resource<EpisodeUrlAndHistory>>(Resource.Loading)
     val videoUrl: StateFlow<Resource<EpisodeUrlAndHistory>>
         get() = _videoUrl
+
+    /** 当前播放倍速，默认从持久化偏好恢复。 */
+    private val _playbackSpeed = MutableStateFlow(playerPrefs.speed)
+    val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
+
+    /** 当前画面比例模式，默认从持久化偏好恢复。 */
+    private val _aspectRatio = MutableStateFlow(playerPrefs.aspectRatio)
+    val aspectRatio: StateFlow<AspectRatioMode> = _aspectRatio.asStateFlow()
 
     @Volatile
     private var playingEpisode: AnimePlayListEpisode? = null
@@ -212,5 +222,67 @@ class VideoPlayerViewModel(
 
     fun retryLoadEpisode() {
         fetchVideoUrl(playList[_playIndex.value])
+    }
+
+    /**
+     * 相对当前播放位置快进/快退（毫秒），返回应跳转到的绝对位置；超出 [0, duration] 范围会被裁剪。
+     */
+    fun seekRelative(deltaMillis: Long): Long {
+        val duration = if (videoDuration > 0) videoDuration else 0L
+        var target = currentPlayPosition + deltaMillis
+        if (target < 0) target = 0L
+        if (duration > 0 && target > duration) target = duration
+        return target
+    }
+
+    /**
+     * 按数字键跳集（1-based，1..playList.size）。返回是否成功。
+     */
+    fun jumpEpisode(oneBasedIndex: Int): Boolean {
+        val target = oneBasedIndex - 1
+        if (target < 0 || target >= _playList.size) return false
+        if (target == _playIndex.value) return true
+        playEpisodeOfIndex(target)
+        return true
+    }
+
+    fun setPlaybackSpeed(speed: Float) {
+        _playbackSpeed.value = speed
+        playerPrefs.speed = speed
+    }
+
+    fun setAspectRatio(mode: AspectRatioMode) {
+        _aspectRatio.value = mode
+        playerPrefs.aspectRatio = mode
+    }
+}
+
+/**
+ * 播放器偏好（倍速 / 比例）的全局持久化。轻量封装，避免引入 DataStore 依赖。
+ *
+ * 使用静态持有 Application SharedPreferences，由 Koin 注入时填充 [prefs]。
+ */
+class PlayerPreferences(
+    private var prefs: android.content.SharedPreferences? = null
+) {
+    var speed: Float
+        get() = prefs?.getFloat(KEY_SPEED, 1.0f) ?: 1.0f
+        set(value) = prefs?.edit()?.putFloat(KEY_SPEED, value)?.apply() ?: Unit
+
+    var aspectRatio: AspectRatioMode
+        get() = AspectRatioMode.fromOrdinalSafe(
+            prefs?.getInt(KEY_ASPECT, AspectRatioMode.DEFAULT.ordinal)
+                ?: AspectRatioMode.DEFAULT.ordinal
+        )
+        set(value) = prefs?.edit()?.putInt(KEY_ASPECT, value.ordinal)?.apply() ?: Unit
+
+    fun attach(prefs: android.content.SharedPreferences) {
+        this.prefs = prefs
+    }
+
+    companion object {
+        private const val KEY_SPEED = "player_speed"
+        private const val KEY_ASPECT = "player_aspect"
+        const val PREFS_NAME = "player_preferences"
     }
 }

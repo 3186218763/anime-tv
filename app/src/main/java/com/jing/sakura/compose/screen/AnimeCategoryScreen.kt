@@ -126,6 +126,9 @@ fun AnimeCategoryScreen(viewModel: CategoryViewModel) {
             onApply = {
                 showCategoryDialog = false
                 viewModel.applyUserSelectedCategories()
+            },
+            onCancel = {
+                showCategoryDialog = false
             }
         )
 
@@ -232,7 +235,8 @@ fun VideoCategoryDialog(
     categoryGroups: List<CategoryGroupWrapper>,
     selectedValue: Map<String, String>,
     onSelect: (key: String, value: String) -> Unit,
-    onApply: () -> Unit
+    onApply: () -> Unit,
+    onCancel: () -> Unit = {}
 ) {
     val fontSize = MaterialTheme.typography.bodyMedium.fontSize
     val fontSizeDpValue = with(LocalDensity.current) {
@@ -249,8 +253,43 @@ fun VideoCategoryDialog(
         categoryGroups.filter { it.group.categories.isNotEmpty() }
     }
     AlertDialog(
-        onDismissRequest = onApply,
-        confirmButton = {},
+        onDismissRequest = onCancel,
+        confirmButton = {
+            androidx.tv.material3.Button(
+                onClick = onApply,
+                colors = androidx.tv.material3.ButtonDefaults.colors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    focusedContentColor = MaterialTheme.colorScheme.onSurface
+                ),
+                border = androidx.tv.material3.ButtonDefaults.border(
+                    focusedBorder = androidx.tv.material3.Border(
+                        androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.border)
+                    )
+                )
+            ) {
+                Text(text = "确定")
+            }
+        },
+        dismissButton = {
+            androidx.tv.material3.Button(
+                onClick = onCancel,
+                colors = androidx.tv.material3.ButtonDefaults.colors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    focusedContentColor = MaterialTheme.colorScheme.onSurface
+                ),
+                border = androidx.tv.material3.ButtonDefaults.border(
+                    focusedBorder = androidx.tv.material3.Border(
+                        androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.border)
+                    )
+                )
+            ) {
+                Text(text = "取消")
+            }
+        },
         title = { Text(text = "选择分类") },
         properties = DialogProperties(usePlatformDefaultWidth = false),
         text = {

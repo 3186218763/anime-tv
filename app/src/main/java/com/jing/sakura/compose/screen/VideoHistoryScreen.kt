@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -151,11 +152,19 @@ fun VideoHistoryScreen(viewModel: HistoryViewModel) {
         )
 
         if (pagingItems.itemCount == 0) {
+            val emptyFocusRequester = remember { FocusRequester() }
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
                     text = stringResource(id = R.string.grid_no_data_tip),
-                    style = MaterialTheme.typography.bodyLarge
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                    modifier = Modifier
+                        .focusRequester(emptyFocusRequester)
+                        .focusable()
                 )
+            }
+            LaunchedEffect(Unit) {
+                runCatching { emptyFocusRequester.requestFocus() }
             }
         }
     }

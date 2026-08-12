@@ -79,6 +79,7 @@ import com.jing.sakura.compose.common.UpAndDownFocusProperties
 import com.jing.sakura.compose.common.Value
 import com.jing.sakura.compose.common.VideoCard
 import com.jing.sakura.compose.common.applyUpAndDown
+import com.jing.sakura.compose.common.focusGlow
 import com.jing.sakura.compose.common.getValue
 import com.jing.sakura.compose.common.setValue
 import com.jing.sakura.data.AnimeData
@@ -223,6 +224,7 @@ fun HomeScreen(viewModel: HomeViewModel) {
                         videoWidth = videoWidth,
                         videoHeight = videoHeight,
                         focusRequesterList = focusRequesterRows.seriesRows,
+                        topRowFocusRequester = focusRequesterRows.topButtonRow,
                         focusRestoreStateProvider = {
                             val state = focusRestoreStateMap[it]
                             if (state == null) {
@@ -368,6 +370,7 @@ fun TvLazyListScope.videoRows(
     focusRestoreStateProvider: (groupName: String) -> FocusPositionRestoreState<String>,
     listState: (groupName: String) -> TvLazyListState,
     focusRequesterList: List<FocusRequester> = emptyList(),
+    topRowFocusRequester: FocusRequester? = null,
     onVideoFocused: (groupName: String, video: AnimeData) -> Unit,
     onBackPressed: () -> Boolean,
     onRequestRefresh: () -> Unit,
@@ -380,11 +383,27 @@ fun TvLazyListScope.videoRows(
     for ((groupIndex, videoGroup) in videoSeries.withIndex()) {
         val (groupName, videos) = videoGroup
         item(key = sourceId to "t$groupName") {
-            Text(
-                text = groupName,
-                modifier = Modifier.padding(start = horizontalPadding),
-                style = MaterialTheme.typography.titleLarge
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .padding(start = horizontalPadding, top = 4.dp, bottom = 4.dp)
+            ) {
+                // 左侧粉色装饰竖线，对齐 home_final.png 的 section header 样式
+                Box(
+                    modifier = Modifier
+                        .width(6.dp)
+                        .height(28.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(MaterialTheme.colorScheme.border)
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = groupName,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                )
+            }
         }
         item(key = sourceId to groupName) {
 
@@ -440,6 +459,17 @@ fun TvLazyListScope.videoRows(
                             modifier = Modifier
                                 .size(width = videoWidth, height = videoHeight)
                                 .focusRequester(focusRequester)
+                                .focusProperties {
+                                    // 显式纵向导航：避免依赖几何寻焦导致的焦点丢失
+                                    val upTarget = if (groupIndex == 0) {
+                                        topRowFocusRequester
+                                    } else {
+                                        focusRequesterList.getOrNull(groupIndex - 1)
+                                    }
+                                    if (upTarget != null) up = upTarget
+                                    val downTarget = focusRequesterList.getOrNull(groupIndex + 1)
+                                    if (downTarget != null) down = downTarget
+                                }
                                 .onFocusChanged {
                                     if (it.hasFocus || it.isFocused) {
                                         focusRestoreState.lastFocusItem = video.id
@@ -511,6 +541,7 @@ fun HomeTitleRow(
                         val btn = displayButtons[btnIndex]
                         val bgColor = colorResource(id = btn.backgroundColor)
                         val label = stringResource(id = btn.label)
+                        var btnFocused by remember { mutableStateOf(false) }
                         Button(
                             onClick = btn.onClick,
                             shape = ButtonDefaults.shape(shape = CircleShape),
@@ -520,6 +551,15 @@ fun HomeTitleRow(
                                 focusedContainerColor = bgColor
                             ),
                             modifier = Modifier
+                                .onFocusChanged {
+                                    btnFocused = it.isFocused || it.hasFocus
+                                }
+                                .focusGlow(
+                                    focused = btnFocused,
+                                    color = MaterialTheme.colorScheme.border,
+                                    corner = iconSize / 2,
+                                    elevation = 10.dp
+                                )
                                 .size(iconSize)
                                 .focusProperties { applyUpAndDown(upAndDownFocusProperties) }
                                 .run {

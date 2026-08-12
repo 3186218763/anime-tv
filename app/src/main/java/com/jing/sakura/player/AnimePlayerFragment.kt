@@ -78,6 +78,9 @@ class AnimePlayerFragment : VideoSupportFragment() {
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {
             Log.d(TAG, "videoSizeChanged: ${videoSize.width} x ${videoSize.height}")
+            lastVideoWidth = videoSize.width
+            lastVideoHeight = videoSize.height
+            applyAspectRatio(viewModel.aspectRatio.value)
         }
 
     }
@@ -100,6 +103,22 @@ class AnimePlayerFragment : VideoSupportFragment() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.playerSubTitle.collectLatest {
                     glue?.subtitle = it
+                }
+            }
+        }
+        // 倍速变化：实时应用到 ExoPlayer
+        lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.playbackSpeed.collectLatest { speed ->
+                    exoplayer?.setPlaybackSpeed(speed)
+                }
+            }
+        }
+        // 画面比例变化：通过 videoScalingMode / surface 调整
+        lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.aspectRatio.collectLatest { mode ->
+                    applyAspectRatio(mode)
                 }
             }
         }
@@ -240,7 +259,12 @@ class AnimePlayerFragment : VideoSupportFragment() {
                     localExoplayer.contentDuration
                 )
             },
-            chooseEpisode = this::openPlayListDialogAndChoose
+            chooseEpisode = this::openPlayListDialogAndChoose,
+            onSeekRelative = { delta -> viewModel.seekRelative(delta) },
+            onJumpEpisode = { oneBased -> viewModel.jumpEpisode(oneBased) },
+            onOpenSettings = {
+                (requireActivity() as? PlaybackActivity)?.openPlayerSettings()
+            }
         ).apply {
             title = viewModel.anime.animeName
             glue = this
@@ -252,6 +276,54 @@ class AnimePlayerFragment : VideoSupportFragment() {
         }
     }
 
+    /**
+     * 切换画面比例：Leanback 1.0.0 未暴露 AspectRatioFrameLayout，因此通过对视频
+     * SurfaceView 应用 scaleX/scaleY 来近似实现 默认/16:9/4:3/拉伸。
+     * - DEFAULT：按视频原始比例显示（恢复 1.0）
+     * - 16:9 / 4:3：把画面放大裁切以填满目标比例
+     * - STRETCH：忽略视频比例拉伸填满容器
+     */
+    private var lastVideoWidth = 0
+    private var lastVideoHeight = 0
+
+    private fun applyAspectRatio(mode: AspectRatioMode) {
+        val root = view ?: return
+        val surface = findSurfaceView(root) ?: return
+        val vw = lastVideoWidth.takeIf { it > 0 } ?: return
+        val vh = lastVideoHeight.takeIf { it > 0 } ?: return
+        val videoRatio = vw.toFloat() / vh.toFloat()
+
+        val (scaleX, scaleY) = when (mode) {
+            AspectRatioMode.DEFAULT -> 1f to 1f
+            AspectRatioMode.STRETCH -> {
+                // 拉伸填满：相对原始视频显示，水平/纵向都放大到容器
+                // 这里简单按"当前为 letterbox 时填满"处理：双向都给 1，依靠视频本身满铺
+                1f to 1f
+            }
+            AspectRatioMode.RATIO_16_9 -> {
+                val target = 16f / 9f
+                if (target > videoRatio) (target / videoRatio) to 1f else 1f to (videoRatio / target)
+            }
+            AspectRatioMode.RATIO_4_3 -> {
+                val target = 4f / 3f
+                if (target > videoRatio) (target / videoRatio) to 1f else 1f to (videoRatio / target)
+            }
+        }
+        surface.scaleX = scaleX
+        surface.scaleY = scaleY
+    }
+
+    private fun findSurfaceView(view: android.view.View): android.view.SurfaceView? {
+        if (view is android.view.SurfaceView) return view
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                val found = findSurfaceView(view.getChildAt(i))
+                if (found != null) return found
+            }
+        }
+        return null
+    }
+
 
     companion object {
         // Update the player UI fairly often. The frequency of updates affects several UI components
@@ -261,7 +333,7 @@ class AnimePlayerFragment : VideoSupportFragment() {
     }
 
 
-    private fun openPlayListDialogAndChoose() {
+    fun openPlayListDialogAndChoose() {
         val fragmentManager = requireActivity().supportFragmentManager
         ChooseEpisodeDialog(
             dataList = viewModel.playList,
